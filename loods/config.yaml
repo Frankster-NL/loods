@@ -1,5 +1,5 @@
 name: Loods
-version: "0.2.0"
+version: "0.2.1"
 slug: loods
 description: Laadt je auto op zonnestroom met een Zaptec Go 2, bewaakt de hoofdzekering en zorgt dat hij op tijd klaar is
 url: https://github.com/Frankster-NL/loods

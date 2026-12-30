@@ -8,7 +8,7 @@ Solar-first charging for the **Zaptec Go 2**. Works out of the box with Home Ass
 
 *Loods* is Dutch for harbour pilot.
 
-> Version 0.2.0. Tested against a simulated Go 2, a mock Home Assistant and a mock Zaptec cloud, **not yet on a real charger**. It starts in observe-only mode for that reason.
+> Version 0.2.1. Fast charging and the fuse guard have been seen working on one real Go 2. Solar charging, phase switching and departure plans have **only been tested in simulation**. It starts in observe-only mode for that reason.
 
 ## Compared with evcc
 

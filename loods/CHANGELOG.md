@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1
+
+**Nederlands**
+
+- Een auto die net begint te laden wordt niet meer aangezien voor verbruik van het huis. Daardoor kon Loods direct na het inpluggen onnodig pauzeren.
+- Na een dip gaat de laadstroom weer helemaal terug naar het maximum, in plaats van 1 A eronder te blijven.
+- De melding over de hoofdzekering toont nu de grens inclusief je veiligheidsmarge.
+
+**English**
+
+- A car that has just started charging is no longer mistaken for house load, which could cause a needless pause right after plugging in.
+- After a dip the charge current returns to the full maximum instead of staying 1 A below.
+- The main fuse message now shows the limit including your safety margin.
+
 ## 0.2.0
 
 **Nederlands**

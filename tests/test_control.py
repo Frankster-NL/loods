@@ -188,3 +188,41 @@ def test_a_foreign_write_is_noticed_and_corrected():
         assert w.max_current == 0, i
     assert ctl.overridden(w.now)
     assert w.totals["car"] - before < 0.5
+
+
+@pytest.mark.parametrize("lag", [2, 4, 8, 12])
+@pytest.mark.parametrize("margin", [1.0, 3.0, 8.0])
+def test_a_car_that_starts_is_not_mistaken_for_house_load(lag, margin):
+    """From a first real session: the P1 meter saw the car seconds before Zaptec reported it."""
+    w = world(20, pv_peak=0, base_load=1700, cloud_lag=lag)
+    w.available = 14.0
+    t = Tuning(max_a=14, fuse_margin_a=margin)
+    ctl, _ = run(w, 0.1, Mode.FAST, t)
+    w.commands.clear()
+    w.plug(SimCar(60))
+    run(w, 0.3, Mode.FAST, t, ctl)
+    assert ("current", 0.0) not in [(k, v) for _, k, v in w.commands]
+    assert w.amps >= 12
+
+
+def test_house_load_before_the_car_starts_still_counts():
+    t0 = DAY + 20 * 3600
+    w = world(20, pv_peak=0, loads=[(t0 + 300, t0 + 7200, 0, 3000)])
+    ctl, _ = run(w, 0.15, Mode.FAST)
+    w.plug(SimCar(60))
+    peak = []
+    run(w, 0.2, Mode.FAST, ctl=ctl, hook=lambda s: peak.append(max(s.grid().amps)))
+    over = [p for p in peak if p > 25]
+    assert len(over) * 5 <= 20
+
+
+def test_returns_to_the_full_limit_after_a_dip():
+    t0 = DAY + 20 * 3600
+    w = world(20, pv_peak=0, loads=[(t0 + 1200, t0 + 1500, 1, 2240)])
+    w.available = 14.0
+    ctl, _ = run(w, 0.05, Mode.FAST)
+    w.plug(SimCar(60))
+    run(w, 0.35, Mode.FAST, ctl=ctl)
+    assert w.max_current == 13
+    run(w, 0.3, Mode.FAST, ctl=ctl)
+    assert w.max_current == 14

@@ -8,7 +8,7 @@ Laadt je auto op zonnestroom met een **Zaptec Go 2**. Werkt direct met Home Assi
 
 Een loods brengt schepen veilig de haven in. Deze Loods doet dat met je laadstroom.
 
-> Versie 0.2.0. Getest met een gesimuleerde Go 2, een nagebootste Home Assistant en een nagebootste Zaptec-cloud, **nog niet op een echte laadpaal**. Daarom kijkt Loods eerst alleen mee.
+> Versie 0.2.1. Snelladen en de zekeringbewaking zijn in de praktijk gezien op één echte Go 2. Zonneladen, fasewissel en vertrekplannen zijn **alleen in simulatie getest**. Daarom kijkt Loods eerst alleen mee.
 
 ## Vergeleken met evcc
 
