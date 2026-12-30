@@ -58,6 +58,12 @@ class Controller:
         self._overrides: deque = deque(maxlen=10)
         self._confirmed = True  # the charger has reported our last value back
         self._ignored = 0
+        self.car = 0.0  # amps per phase the car takes, followed on the meter
+        self._synced = False
+        self._doubt: float | None = None  # since when cloud and meter disagree
+        self._was_a = 0.0  # our value before the last command
+        self._room: deque = deque(maxlen=20)  # (ts, amps the car could have had, busiest phase without the car)
+        self._fuse_paused = False
 
     # -- persistence: the relay budget must survive a restart ------------------
 
@@ -101,15 +107,40 @@ class Controller:
 
     # -- estimating what the car draws right now -------------------------------
 
+    def _follow(self, now: float, ch: Charger) -> None:
+        """Follow a two- or three-phase car on the meter, reading by reading.
+
+        A car changes evenly on its phases, almost every appliance on just one. So the
+        middle one of the three changes is the car. Zaptec's own figures come seconds to a
+        minute later, sometimes fall back to an old value, and only serve to stay calibrated.
+        """
+        told = max(ch.currents) if ch.op == Op.CHARGING else 0.0
+        if not self._synced:
+            self.car, self._synced = told, True
+        elif len(self.raw) > 1 and self.raw[-1][2] and self.raw[-2][2]:
+            change = sorted(a - b for a, b in zip(self.raw[-1][2], self.raw[-2][2]))[1]
+            if abs(change) > 0.8:
+                self.car = max(0.0, self.car + change)
+        top = max(self.cmd_a or 0.0, self._was_a if now - self.cmd_ts < 20 else 0.0) + 0.5
+        if self.car > top >= told:
+            self.car = top if self.cmd_a else 0.0
+        if abs(told - self.car) <= 1.5:
+            self.car, self._doubt = told, None
+        else:
+            self._doubt = self._doubt or now
+            if now - self._doubt > 90 and now - self.cmd_ts > 60:
+                self.car, self._doubt = told, None
+
     def _draw(self, now: float, ch: Charger, grid: Grid | None) -> tuple[float, float, float]:
-        cmd = self.cmd_a or 0.0
+        cmd, n = self.cmd_a or 0.0, self._phases_used(self.cmd_ph)
+        if n > 1 and grid and grid.amps:
+            return tuple(self.car if i < n else 0.0 for i in range(3))
         fresh = ch.measured_ts > self.cmd_ts + 8 or now - self.cmd_ts > STALE_AFTER
         if fresh:
             told = ch.currents if ch.op == Op.CHARGING else (0.0, 0.0, 0.0)
             seen = self._seen_on_meter(now, ch, max(told))
             return told if seen is None else tuple(seen if i < self._phases_used(self.cmd_ph) else 0.0 for i in range(3))
         expect = min(cmd, self.car_limit or cmd)
-        n = self._phases_used(self.cmd_ph)
         predicted = tuple(expect if i < n else 0.0 for i in range(3))
         if ch.op == Op.CHARGING or cmd == 0:
             return predicted
@@ -142,7 +173,7 @@ class Controller:
         if ch.op != Op.CHARGING or ch.measured_ts < self.cmd_ts + 60 or not self.cmd_a:
             return
         active = [a for a in ch.currents if a > 2.0]
-        if not active:
+        if not active or (self.car_phases > 1 and self.cmd_ph == 3 and len(active) > 1 and abs(max(active) - self.car) > 1.5):
             return
         if self.cmd_ph == 3:
             self.car_phases = len(active)
@@ -209,7 +240,13 @@ class Controller:
         news = grid is not None and (not self.raw or grid.ts > self.raw[-1][0])
         if news:
             self.raw.append((grid.ts, grid.power, grid.amps, ch.currents if ch.op == Op.CHARGING else (0.0, 0.0, 0.0)))
+            if ch.connected:
+                self._follow(now, ch)
+            else:
+                self.car, self._doubt, self._fuse_paused = 0.0, None, False
         draw = self._draw(now, ch, grid)
+        if self._phases_used(self.cmd_ph) == 1:
+            self.car = max(draw)
         self._loaded = ch.op == Op.CHARGING or sum(draw) > 0
         self._learn(now, ch)
         if news and now >= self.settle_until:
@@ -247,7 +284,9 @@ class Controller:
         other = ch.max_current is not None and abs(ch.max_current - (self.cmd_a or 0)) > 0.6 and now - self.cmd_ts > 20
         if ch.max_current is not None and abs(ch.max_current - (self.cmd_a or 0)) <= 0.6:
             self._confirmed, self._ignored = True, 0
-        if self._held(now, "override", other, 40)[0]:
+        # The cloud can show an old value for a minute, unless the car itself confirms it.
+        real = ch.op == Op.CHARGING and max(ch.currents) > (self.cmd_a or 0) + 1.5
+        if self._held(now, "override", other, 15 if real else 100)[0]:
             self.cmd_a, self.cmd_ts = ch.max_current, now - 60
             if self._confirmed:
                 self._overrides.append(now)
@@ -280,6 +319,7 @@ class Controller:
             self.last_phase_ts = now
             return
         before, self.cmd_a = self.cmd_a or 0.0, c.value
+        self._was_a = before
         self._confirmed = False
         if before > 0 and c.value == 0 and self._loaded:
             self.ops += 1
@@ -332,56 +372,44 @@ class Controller:
                 return self._emit(now, Decision(t.min_a, cmd_ph, "meter_lost"), ch, t, True)
             return hold("meter_lost")
 
-        # Fuse guard, on raw meter values. Works without knowing which phase the car is on.
-        fuse = None
-        if grid.amps:
-            settling = cmd_a > 0 and now < self.settle_until
-            # Readings from before our last cut say nothing about now.
-            after = max(now - 15, self.last_cut_ts + 8)
-            recent = [r[2] for r in self.raw if r[0] > after and r[2]]
-            only = self.single_phase if cmd_ph == 1 else None
-            lanes = [only] if only is not None else range(3)
-            if recent:
-                room = min(t.fuse_a - t.fuse_margin_a - max(a[i] for a in recent) for i in lanes)
-                # While settling the meter may not show the car yet, so only ever go down.
-                if settling:
-                    fuse = min(cmd_a, cmd_a + room)
-                else:
-                    # Judge the car and the house on one and the same reading.
-                    room = min(t.fuse_a - t.fuse_margin_a - grid.amps[i] for i in lanes)
-                    fuse = max(draw) + room
-                cap = min(cap, fuse)
-            else:
-                cap = min(cap, cmd_a or cap)
+        fuse, house = self._fuse(now, grid, t, draw, cmd_a, cmd_ph) if grid.amps else (None, 0.0)
+        if fuse is not None:
+            cap = min(cap, fuse)
 
         if mode == Mode.OFF and not boost:
             return self._emit(now, Decision(0, cmd_ph, "off"), ch, t, True)
 
-        if ch.op == Op.FINISHED and cmd_a > 0 and now - self.cmd_ts > 90:
+        if ch.op == Op.FINISHED and cmd_a > 0 and now - self.cmd_ts > 90 and self.car < 2:
             return hold("car_finished")
 
-        if cap < t.min_a:
-            # Too little room on the fuse. Cut at once, come back only when it is calm.
-            self._since.pop("room", None)
-            if cmd_a > 0 and now - self.last_cut_ts > 12:
-                d = Decision(0, cmd_ph, "fuse_pause", {"limit": t.fuse_a, "margin": t.fuse_margin_a}, fuse_limit_a=fuse)
-                return self._emit(now, d, ch, t, True)
-            return Decision(cmd_a, cmd_ph, "fuse_pause", {"limit": t.fuse_a, "margin": t.fuse_margin_a}, fuse_limit_a=fuse)
-
-        surplus = self._surplus(now, t)
+        # Above fuse minus margin we throttle. We only pause above the fuse itself: every pause
+        # wears a relay, and some cars give up after a few. A fuse carries a small excess for minutes.
+        least = house + t.min_a
         used, usable = self.budget(ch, t)
         patience = 1.0 + 3.0 * min(1.0, used / usable)
+        if cmd_a > 0:
+            long, _ = self._held(now, "over", least > t.fuse_a, 30)
+            if long or least > 1.2 * t.fuse_a:
+                self._since.pop("over", None)
+                self._since.pop("calm", None)
+                self._fuse_paused = True
+                return self._emit(now, Decision(0, cmd_ph, "fuse_pause", {"limit": t.fuse_a}, fuse_limit_a=fuse), ch, t, True)
+        elif self._fuse_paused:
+            calm, _ = self._held(now, "calm", least <= t.fuse_a - 2, 1800 if used >= usable else 120 * patience)
+            if not calm:
+                return Decision(0, cmd_ph, "fuse_pause", {"limit": t.fuse_a}, fuse_limit_a=fuse)
+            self._fuse_paused = False
+        elif least > t.fuse_a:
+            return Decision(0, cmd_ph, "fuse_pause", {"limit": t.fuse_a}, fuse_limit_a=fuse)
+        cap = max(cap, t.min_a)
 
+        surplus = self._surplus(now, t)
         if full_power:
             ph = fixed or (3 if ch.can_switch or cmd_ph == 3 else cmd_ph)
             a = self._quantize(cap, cap, ch, t, slack=0.0)
             d = Decision(a, ph, "plan" if boost else "fast", surplus_w=surplus, fuse_limit_a=fuse)
             if a < min(t.max_a, ch.available or 99, ch.installation_max or 99) - 0.5:
                 d.reason, d.args = "fuse_limited", {"limit": t.fuse_a, "margin": t.fuse_margin_a}
-            if cmd_a == 0 and not urgent and not self._resume_ph:
-                ok, _ = self._held(now, "room", cap >= t.min_a + 1, 60)
-                if not ok:
-                    return Decision(0, cmd_ph, "fuse_pause", {"limit": t.fuse_a, "margin": t.fuse_margin_a}, surplus_w=surplus)
             return self._emit(now, d, ch, t, urgent)
 
         if surplus is None:
@@ -390,6 +418,19 @@ class Controller:
         d = self._solar(now, mode, ch, t, surplus, cap, fixed, used, usable, patience)
         d.surplus_w, d.fuse_limit_a = surplus, fuse
         return self._emit(now, d, ch, t, urgent)
+
+    def _fuse(self, now, grid, t, draw, cmd_a, cmd_ph) -> tuple[float | None, float]:
+        """The current the fuse leaves for the car, and the busiest phase without the car."""
+        lanes = [self.single_phase] if cmd_ph == 1 and self.single_phase is not None else range(3)
+        limit, car = t.fuse_a - t.fuse_margin_a, max(draw)
+        busiest = max(grid.amps[i] for i in lanes)
+        if cmd_a > 0 and now < self.settle_until and self._phases_used(cmd_ph) == 1:
+            car = cmd_a  # one phase: the meter may not show the car yet, so only ever go down
+            return min(cmd_a, cmd_a + limit - busiest), max(0.0, busiest - car)
+        if not self._room or grid.ts > self._room[-1][0]:
+            self._room.append((grid.ts, car + limit - busiest, max(0.0, busiest - car)))
+        near = [x for x in self._room if x[0] > now - 12] or [self._room[-1]]
+        return min(x[1] for x in near), min(x[2] for x in near[-2:])
 
     def _surplus(self, now: float, t: Tuning) -> float | None:
         vals = [w for ts, w in self.net if ts > now - 90]
@@ -506,7 +547,7 @@ class Controller:
         if d.amps == 0 or cmd_a == 0:
             go = urgent or since >= 15
         elif d.amps < cmd_a and d.fuse_limit_a is not None and cmd_a > d.fuse_limit_a + 0.01:
-            go = now - self.last_cut_ts > 12  # protecting the fuse does not wait
+            go = now - self.last_cut_ts > 12 or d.amps <= t.min_a  # protecting the fuse does not wait
         else:
             go = urgent or (change >= max(1.0, ch.step) and since >= t.update_interval)
         if go:

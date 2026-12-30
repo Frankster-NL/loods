@@ -35,7 +35,7 @@ Loods geeft nooit zelf toestemming om te laden, herstart de laadpaal niet en bli
 ## Goed om te weten
 
 - **Relais.** De Go 2 mag 20 keer per sessie schakelen, en een installatie kan lager staan. Loods telt mee, wacht langer als er minder over zijn en stopt met pauzeren als er nog twee zijn. Loskoppelen zet de teller op nul.
-- **Hoofdzekering.** De bewaking loopt via de Zaptec-cloud en duurt een aantal seconden. Ze voorkomt overbelasting in het dagelijks gebruik, maar vervangt niet de zekering of de load balancing die je installateur of netbeheerder eist.
+- **Hoofdzekering.** Komt een fase binnen de veiligheidsmarge, dan zakt de auto naar minder stroom, tot 6 A. Loods pauzeert pas als een fase langer dan 30 seconden boven de zekeringwaarde blijft, of direct boven 1,2 keer die waarde. Een zekering verdraagt zo'n korte piek. De bewaking loopt via de Zaptec-cloud en duurt een aantal seconden. Ze voorkomt overbelasting in het dagelijks gebruik, maar vervangt niet de zekering of de load balancing die je installateur of netbeheerder eist.
 - **Als Loods stopt**, laat hij de laadpaal op minstens 6 A staan, nooit op 0. Crasht hij tijdens een pauze, dan blijft de laadpaal op 0 A tot Loods of jij dat wijzigt. Zet daarom **Watchdog** aan op de pagina van de app, dan start Home Assistant hem opnieuw.
 - **Eén stuurman.** Laat evcc, Zaptec Sense, een laadschema of een automatisering niet dezelfde laadpaal sturen.
 - **Native OCPP** (rechtstreeks vanuit de laadpaal) blokkeert fasewissel. OCPP via de Zaptec-cloud niet.
@@ -83,7 +83,7 @@ It never authorises a session, restarts the charger or touches other settings. S
 ### Good to know
 
 - **Relays.** The Go 2 allows 20 switching operations per session, and an installation can be set lower. Loods counts them, waits longer as they run out, and stops pausing with two left. Unplugging resets the count.
-- **Main fuse.** The guard works through the Zaptec cloud and takes several seconds. It prevents overload in daily use; it does not replace the fuse, or load balancing that your installer or grid operator requires.
+- **Main fuse.** When a phase gets within the safety margin, the car drops to a lower current, down to 6 A. Loods only pauses when a phase stays above the fuse rating for more than 30 seconds, or at once above 1.2 times that rating. A fuse tolerates such a short peak. The guard works through the Zaptec cloud and takes several seconds. It prevents overload in daily use; it does not replace the fuse, or load balancing that your installer or grid operator requires.
 - **If Loods stops**, it leaves the charger at 6 A at the least, never at 0. If it crashes while paused, the charger stays at 0 A until Loods or you change it. Turn on **Watchdog** on the app page so Home Assistant restarts it.
 - **One captain.** Do not let evcc, Zaptec Sense, a scheduled charging mode or an automation steer the same charger.
 - **Native OCPP** (box-level) blocks phase switching. OCPP through the Zaptec cloud does not.

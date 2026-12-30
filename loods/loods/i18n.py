@@ -29,7 +29,7 @@ REASONS = {
     "nl": {
         "starting": "Aan het opstarten", "no_charger": "Geen laadpaal gevonden", "charger_offline": "Laadpaal offline",
         "no_car": "Geen auto aan de lader", "needs_auth": "Wacht op laadpas", "meter_lost": "Geen meterdata", "off": "Uit",
-        "car_finished": "Auto is klaar", "fuse_pause": "Pauze voor de hoofdzekering", "fuse_limited": "Snel, begrensd door de hoofdzekering",
+        "car_finished": "Auto neemt geen stroom", "fuse_pause": "Pauze voor de hoofdzekering", "fuse_limited": "Snel, begrensd door de hoofdzekering",
         "fast": "Laadt snel", "plan": "Laadt volgens plan", "measuring": "Meet eerst het huis", "budget_spent": "Pauze tot loskoppelen",
         "starting_soon": "Genoeg zon, start zo", "waiting_sun": "Wacht op zon", "solar": "Laadt op zon",
         "solar_min": "Laadt, minimum of meer", "bridging": "Overbrugt een wolk", "switching": "Wisselt van fase",
@@ -37,7 +37,7 @@ REASONS = {
     "en": {
         "starting": "Starting up", "no_charger": "No charger found", "charger_offline": "Charger offline",
         "no_car": "No car plugged in", "needs_auth": "Waiting for card", "meter_lost": "No meter data", "off": "Off",
-        "car_finished": "Car is done", "fuse_pause": "Paused for the main fuse", "fuse_limited": "Fast, held back by the main fuse",
+        "car_finished": "Car takes no power", "fuse_pause": "Paused for the main fuse", "fuse_limited": "Fast, held back by the main fuse",
         "fast": "Charging fast", "plan": "Charging on plan", "measuring": "Measuring the house", "budget_spent": "Paused until unplugged",
         "starting_soon": "Enough sun, starting soon", "waiting_sun": "Waiting for sun", "solar": "Charging on sun",
         "solar_min": "Charging, minimum or more", "bridging": "Bridging a cloud", "switching": "Switching phases",

@@ -21,7 +21,7 @@ def test_random_day(seed):
     w = SimWorld(DAY + 6 * 3600, pv_peak=r.choice([0, 3000, 6000, 9000]), clouds=r.random(), seed=seed, midnight=DAY,
                  loads=loads, l1_on=r.randrange(3), cloud_lag=r.uniform(1, 12))
     ctl, t, mode, boost = Controller(), Tuning(), Mode.SOLAR, False
-    over = worst = changes = 0
+    over = worst = hot = hottest = changes = 0
     off_since, plugged, seen = None, 0.0, 0
     while w.now < DAY + 24 * 3600:
         w.tick(5)
@@ -48,6 +48,8 @@ def test_random_day(seed):
         house = max(a - (w.amps if i in w._lanes() else 0) for i, a in enumerate(g.amps))
         over = over + 5 if max(g.amps) > 25.5 and house < 24 and w.amps else 0
         worst = max(worst, over)
+        hot = hot + 5 if max(g.amps) > 30 and house < 24 and w.amps else 0
+        hottest = max(hottest, hot)
         for c in ctl.step(w.now, mode, g, w.charger(), t, boost).commands:
             assert c.kind == "phases" and c.value in (1, 3) or c.value == 0 or 6 <= c.value <= t.max_a
             w.send(c)
@@ -56,4 +58,5 @@ def test_random_day(seed):
         if off_since and w.now - off_since > 240:
             assert w.amps == 0 or w.max_current == 0 or changes, (w.now - DAY) / 3600
         assert w.relay_ops <= 10 + 2 * changes
-    assert worst <= 45
+    # A fuse carries 1.2 times its rating for many minutes.
+    assert hottest <= 45 and worst <= 90, (hottest, worst)

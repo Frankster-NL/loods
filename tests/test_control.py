@@ -61,24 +61,25 @@ def test_cloudy_day_stays_inside_relay_budget(seed):
     assert abs(ctl.ops - w.relay_ops) <= 1
 
 
+def longest(flags, dt=5):
+    best = cur = 0
+    for f in flags:
+        cur = cur + dt if f else 0
+        best = max(best, cur)
+    return best
+
+
 def test_fuse_guard_holds_when_the_oven_turns_on():
+    """22 A of cooking next to the car: a fuse carries 1.2 times its rating for minutes, not more."""
     t0 = DAY + 20 * 3600
     loads = [(t0 + 1800, t0 + 3600, 1, 3600), (t0 + 2000, t0 + 3600, 1, 1400)]
     w = world(20, pv_peak=0, loads=loads)
     run(w, 0.05, Mode.FAST)
     w.plug(SimCar(60))
-    over = []
-
-    def hook(s):
-        g = s.grid().amps
-        over.append(max(g) > 25.0)
-
-    run(w, 2, Mode.FAST, hook=hook)
-    longest = cur = 0
-    for o in over:
-        cur = cur + 1 if o else 0
-        longest = max(longest, cur)
-    assert longest * 5 <= 20  # seconds above the fuse rating
+    amps = []
+    run(w, 2, Mode.FAST, hook=lambda s: amps.append(max(s.grid().amps)))
+    assert longest(a > 30 for a in amps) <= 15
+    assert longest(a > 25.3 for a in amps) <= 60
     assert w.totals["car"] > 14
 
 
@@ -226,3 +227,51 @@ def test_returns_to_the_full_limit_after_a_dip():
     assert w.max_current == 13
     run(w, 0.3, Mode.FAST, ctl=ctl)
     assert w.max_current == 14
+
+
+def test_short_kitchen_peaks_throttle_but_do_not_pause():
+    """From a real day: a boiling-water tap switches 2.2 kW on for half a minute, over and over."""
+    t0 = DAY + 20 * 3600
+    taps = [(t0 + 900 + i * 420, t0 + 930 + i * 420, 0, 2200) for i in range(20)]
+    w = world(20, pv_peak=0, base_load=900, loads=taps)
+    w.available = 14.0
+    t = Tuning(max_a=14, fuse_margin_a=8)
+    ctl, _ = run(w, 0.05, Mode.FAST, t)
+    w.plug(SimCar(80))
+    seen = []
+    run(w, 2.5, Mode.FAST, t, ctl, hook=lambda s: seen.append((max(s.grid().amps), s.amps)))
+    assert w.relay_ops == 0  # never opened under way
+    assert max(a for a, _ in seen) <= 25
+    assert min(amps for _, amps in seen[120:]) >= 6
+
+
+def test_a_long_overload_pauses_once_and_resumes():
+    t0 = DAY + 20 * 3600
+    w = world(20, pv_peak=0, loads=[(t0 + 1200, t0 + 3000, 1, 5000)])
+    ctl, _ = run(w, 0.05, Mode.FAST)
+    w.plug(SimCar(80))
+    amps = []
+    run(w, 2, Mode.FAST, ctl=ctl, hook=lambda s: amps.append(max(s.grid().amps)))
+    assert longest(a > 25.3 for a in amps) <= 60
+    assert w.relay_ops == 1  # one pause
+    assert w.amps > 12
+
+
+def test_an_outdated_cloud_value_changes_nothing():
+    """Seen on a real Go 2: for up to 40 s the cloud says 'finished, 0 A' about a charging car."""
+    from dataclasses import replace
+
+    w = world(20, pv_peak=0)
+    ctl, _ = run(w, 0.05, Mode.FAST)
+    w.plug(SimCar(80))
+    run(w, 0.3, Mode.FAST, ctl=ctl)
+    w.commands.clear()
+    until = w.now + 40
+    while w.now < until:
+        w.tick(5)
+        ch = replace(w.charger(), op=Op.FINISHED, currents=(0.0, 0.0, 0.0), power=0.0, max_current=0.0)
+        for c in ctl.step(w.now, Mode.FAST, w.grid(), ch, Tuning()).commands:
+            w.send(c)
+    run(w, 0.1, Mode.FAST, ctl=ctl)
+    assert not [v for _, k, v in w.commands if k == "current" and v < 14]
+    assert w.amps >= 14
