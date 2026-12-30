@@ -1,0 +1,3 @@
+aiohttp>=3.11,<4
+aiomqtt>=2.3,<3
+tzdata

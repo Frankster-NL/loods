@@ -1,0 +1,4 @@
+configuration:
+  log_level:
+    name: Logniveau
+    description: Hoeveel Loods in het logboek schrijft. Al het andere stel je in Loods zelf in.

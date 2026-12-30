@@ -1,0 +1,23 @@
+name: Loods
+version: "0.2.0"
+slug: loods
+description: Laadt je auto op zonnestroom met een Zaptec Go 2, bewaakt de hoofdzekering en zorgt dat hij op tijd klaar is
+url: https://github.com/Frankster-NL/loods
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+timeout: 20
+homeassistant_api: true
+services:
+  - mqtt:want
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:ev-station
+panel_title: Loods
+watchdog: http://[HOST]:[PORT:8099]/api/health
+options:
+  log_level: info
+schema:
+  log_level: list(debug|info|warning)

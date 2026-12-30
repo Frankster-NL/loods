@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loods</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Named after the harbour pilot. The header flies the real signal flags:
+   G, yellow and blue: "I require a pilot"  -> observing only
+   H, white and red:   "I have a pilot on board" -> in control */
+@font-face{font-family:Barlow;font-weight:400;src:url(barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;src:url(barlow-600.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1626);--ink:light-dark(#0e1c30,#eef3fa);--soft:light-dark(#54627a,#a3b1c6);
+--line:light-dark(#d5dce6,#26364d);--field:light-dark(#eef2f8,#14233a);--sun:light-dark(#cc8800,#c98500);--car:light-dark(#0b57b8,#4a8fe7);
+--red:light-dark(#c8202f,#ff6b74);--ok:light-dark(#1b7a43,#5fcf8d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+h1,h2,b,strong,button.on,.num{font-weight:600}
+h1{font-size:clamp(30px,8.4vw,44px);line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px}
+p{margin:0}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:920px;margin:0 auto;padding:0 18px}
+section{padding:26px 0;border-top:1px solid var(--line)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;min-height:44px}
+:focus-visible{outline:3px solid var(--car);outline-offset:2px}
+input,select{background:var(--bg);border:1px solid var(--soft);border-radius:4px;padding:9px 10px;min-height:44px;font-size:17px;max-width:100%}
+.btn{background:var(--ink);color:var(--bg);border-radius:4px;padding:10px 18px;font-weight:600}
+.btn.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+header{display:flex;align-items:center;gap:12px;padding:14px 0 18px}
+header strong{font-size:20px}.flag{width:34px;height:26px;flex:none;border:1px solid var(--soft)}
+#ctl{margin-left:auto;display:flex;align-items:center;gap:8px;text-align:right;line-height:1.15;font-size:15px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+#say p{font-size:18px;margin-top:10px;max-width:38em}
+.warn{border-left:0;background:var(--field);padding:12px 14px;margin-top:14px;display:flex;gap:10px;font-size:16px}
+.warn svg{flex:none;margin-top:3px}
+#fig{margin:20px -18px 0;position:relative}#chart{display:block;width:100%;height:clamp(210px,34vh,300px);touch-action:pan-y}
+#tip{position:absolute;top:4px;background:var(--ink);color:var(--bg);padding:7px 10px;font-size:14px;line-height:1.35;pointer-events:none;border-radius:4px;white-space:nowrap}
+#tip[hidden]{display:none}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;color:var(--soft);padding-top:8px}.key span{display:flex;align-items:center;gap:7px}
+.key i{width:14px;height:10px;display:block}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:18px 0 22px}
+.flow b{display:block;font-size:clamp(20px,6vw,30px);line-height:1.1;font-variant-numeric:tabular-nums}.flow span{font-size:15px;color:var(--soft)}
+.modes{display:grid;gap:8px}.modes button{text-align:left;padding:11px 14px;background:var(--field);border-radius:4px;display:grid;grid-template-columns:24px 1fr;gap:0 10px;align-items:center}
+.modes button::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--soft);grid-row:span 2}
+.modes button.on{background:var(--car);color:light-dark(#fff,#08111e)}.modes button.on::before{border-color:currentColor;background:radial-gradient(circle,currentColor 5px,transparent 5.6px)}
+.modes small{font-size:15px;font-weight:400;opacity:.86;grid-column:2}
+@media(min-width:700px){.modes{grid-template-columns:1fr 1fr}}
+.row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}.row+.row{margin-top:12px}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;cursor:pointer}.sw input{appearance:none;width:50px;height:28px;min-height:0;padding:0;border-radius:14px;border:0;background:var(--soft);position:relative;flex:none}
+.sw input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:22px;border-radius:50%;background:var(--bg);transition:transform .15s}.sw input:checked{background:var(--car)}.sw input:checked::after{transform:translateX(22px)}
+.days{display:flex;gap:5px}.days button{width:42px;border-radius:4px;background:var(--field)}.days .on{background:var(--ink);color:var(--bg)}
+.say2{margin-top:14px}
+.beads{display:flex;gap:6px;margin:10px 0 6px;flex-wrap:wrap}.beads i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--soft)}.beads .u{background:var(--soft)}
+.bar{display:grid;grid-template-columns:34px 1fr 74px;gap:10px;align-items:center;margin:8px 0}.bar div{background:var(--field);height:16px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--car)}.bar i.x{background:var(--red)}.bar span:last-child{text-align:right}
+.log{list-style:none;padding:0;margin:0}.log li{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.log li:first-child{border:0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:400;color:var(--soft);text-align:right;padding:6px 0;font-size:15px}td{padding:9px 0;border-top:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.split{height:6px;background:var(--car);display:flex;margin-top:4px}.split i{background:var(--sun)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:4px 14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}.f:first-of-type{border:0}.f small{grid-column:1;font-size:15px;color:var(--soft)}.f input,.f select{grid-column:2;grid-row:1/span 2;width:100%}.f .sw{grid-column:2;grid-row:1/span 2;justify-self:end}
+.f.wide{grid-template-columns:minmax(0,1fr)}.f.wide input,.f.wide select{grid-column:1;grid-row:auto}
+.chk{list-style:none;margin:0;padding:0}.chk li{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:8px 0}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:220px;min-height:58px;color:var(--soft);border-top:3px solid transparent;margin-top:-1px}nav .on{color:var(--ink);border-color:var(--car)}
+main[hidden]{display:none}details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--soft)}
+#toast{position:fixed;inset:auto 18px 74px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:4px;max-width:560px;margin:auto}#toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><svg class="flag" id="flag" viewBox="0 0 36 28" preserveAspectRatio="none" aria-hidden="true"></svg><strong>Loods</strong><button id="ctl"></button></header>
+<main id="now">
+  <div id="say" aria-live="polite"><h1 id="head"></h1><p id="sub" class="soft"></p><div id="warns"></div></div>
+  <div id="fig"><svg id="chart" role="img"></svg><div id="tip" hidden></div></div>
+  <div class="key" id="key"></div>
+  <div class="flow" id="flow"></div>
+  <section><h2 data-t="how"></h2><div class="modes" id="modes" role="radiogroup"></div></section>
+  <section><h2 data-t="depart"></h2>
+    <label class="sw"><input type="checkbox" id="p_on"><span data-t="p_on"></span></label>
+    <div id="p_box">
+      <div class="row" style="margin-top:8px"><div class="days" id="p_days"></div><input type="time" id="p_time" data-a="a_time"></div>
+      <div class="row"><input id="p_val" type="number" inputmode="decimal" min="1" max="200" style="width:96px" data-a="a_val"><select id="p_tgt" data-a="a_unit"></select></div>
+      <p id="p_say" class="say2"></p>
+    </div></section>
+  <section id="sess"></section>
+  <section id="fuse"></section>
+  <section><h2 data-t="log"></h2><ul class="log" id="log"></ul></section>
+</main>
+<main id="hist" hidden><h1 data-t="sessions"></h1><div id="tbl" style="padding:18px 0"></div></main>
+<main id="set" hidden>
+  <h1 data-t="settings"></h1>
+  <section style="border:0"><h2 data-t="checks"></h2><ul class="chk" id="checks"></ul></section>
+  <section><h2 data-t="conn"></h2><div id="conn"></div></section>
+  <section><h2 data-t="limits"></h2><div id="limits"></div></section>
+  <section><h2 data-t="carprice"></h2><div id="carprice"></div></section>
+  <section><h2 data-t="lang"></h2><select id="lang"><option value="en">English</option><option value="nl">Nederlands</option></select><p class="soft say2" id="ver"></p></section>
+</main>
+</div>
+<nav id="nav"></nav><div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const T={
+en:{now:'Now',sessions:'Sessions',settings:'Settings',how:'How to charge',depart:'Ready on time',p_on:'Have the car ready by a set time',log:'What Loods did',checks:'Go 2 check',conn:'Connections',limits:'Limits',carprice:'Car and prices',lang:'Language',
+sun:'Sun',house:'House',car:'Car',grid:'Grid',from:'from grid',to:'to grid',planned:'planned',observing:'Observing only',control:'In control',tapctl:'Tap to take control',taprel:'Tap to release',
+askctl:'Loods will set the charge current and phases of your charger from now on. It remembers the current settings and puts them back when you release it. Take control?',askrel:'Loods stops steering and puts the charger back as it was. Release?',yes:'Yes',no:'Cancel',
+m:{solar:['Sun only','Charges only with solar surplus'],solar_min:['Sun plus minimum','Always at least 6 A, more when the sun allows'],fast:['Fast','As fast as your main fuse allows'],off:['Off','Does not charge']},
+kwh:'kWh this session',soc:'% battery',days:['Mo','Tu','We','Th','Fr','Sa','Su'],
+session:'This session',nosess:'No car plugged in.',ofsun:'% from the sun',cost:'cost',saved:'saved',left:n=>`${n} relay operations left before Loods stops pausing. The Go 2 allows 20 per session, some installations fewer.`,
+fuse:'Main fuse',fuseno:'Your meter gives no power per phase, so Loods cannot guard the fuse. Keep the maximum current low enough.',carph:n=>`On one phase, this charger loads L${n}.`,
+nohist:'No sessions yet. The first one appears after you unplug.',when:'When',energy:'kWh',sunp:'Sun',money:'Cost',csv:'Download as CSV',save:'Save',saved2:'Saved',login:'Log in to Zaptec',user:'Email',pass:'Password',
+none:'Not found',via_ha:'Through Home Assistant, no login needed',via_cloud:'Directly with your Zaptec account',via_demo:'Simulated',meter:'Grid meter',charger:'Charger',p1:'HomeWizard P1 address',table:'Show as table',rest:'was',
+F:{fuse_a:['Main fuse','A per phase'],max_a:['Maximum charge current','A'],phases:['Phases','Auto switches between 1 and 3'],solar_share:['Start when the sun covers','% of the minimum power (1.4 kW)'],buffer_w:['Keep for the house','W of surplus left unused'],fuse_margin_a:['Safety margin on the fuse','A'],start_delay:['Wait before starting','seconds of enough sun'],stop_delay:['Wait before pausing','seconds without enough sun'],update_interval:['Time between adjustments','seconds'],battery_first:['Home battery first','Off: the car goes first'],
+capacity_kwh:['Usable battery size of the car','kWh'],soc:['Battery level sensor',''],import:['Price from the grid','€ per kWh, if Home Assistant has none'],export:['Feed-in payment','€ per kWh'],dynamic:['Hourly prices from','']},
+off_:'Not used',auto:'Auto',
+E:{login_refused:'Zaptec refused the login. Check the email and password.',no_charger:'No charger found on this account.',charger_not_ready:'The charger is not reachable yet, so there is nothing to take over.',release_first:'Release control first, then change connections.',bad_request:'That did not work. Check what you entered.',time:'That is not a valid time.'},range:f=>`This value is out of range: ${f}.`,erruser:'Zaptec did not answer as expected',meterr:'The grid meter does not answer.',cmderr:'The charger refused a command',a_time:'Departure time',a_val:'Amount to charge',a_unit:'Unit',
+C:{online:['Charger is online','Charger is offline'],go2:['This is a Zaptec Go 2',a=>`This is a ${a.model}: it charges, but cannot switch phases by itself`],default_mode:['Charging mode is Default','Scheduled or adaptive power management is on in the Zaptec portal. Set the charging mode to Default, or phase switching is refused.'],three_phase:['Set to three phases','Set to one phase in Zaptec. Set Max phases to 3 to allow switching.'],native_ocpp:['No native OCPP in the way','Native OCPP is on. Phase switching does not work then. OCPP through the Zaptec cloud is fine.'],available_cap:[a=>`Your installation allows ${a.a} A, set in Zaptec. Loods stays below that.`],auth:['Card or app needed to start. Loods never authorises by itself.']},
+W:{not_following:'The charger accepts commands but keeps its own current. Turn off stand-alone mode, or check whether another system is steering it.',overridden:'Something else keeps changing the charge current, such as your charging provider or the Zaptec app. Loods corrects it, but turn off that schedule if you can.',no_phases:'Your meter gives no power per phase, so the main fuse is not guarded.',plan_late:'There is not enough time left to reach your goal. Loods charges at full power.'},
+R:{starting:['Starting up',''],no_charger:['No charger yet','Open Settings to connect your Zaptec.'],charger_offline:['Charger offline','Loods changes nothing until it is back.'],no_car:['No car plugged in','Ready to start gently at 6 A on one phase.'],needs_auth:['Waiting for your card','Hold your card or app to the charger to start.'],meter_lost:['No meter data','Without the grid meter Loods stays at the minimum.'],off:['Off','Choose another mode to charge.'],car_finished:['The car is done','It stopped asking for power by itself.'],
+fuse_pause:['Paused for the main fuse',a=>`The house needs the room below ${a.limit} A. Charging resumes when it is free.`],fuse_limited:[(a,d)=>`Fast, held to ${d.amps} A`,a=>`The house is using the rest of your ${a.limit} A fuse.`],fast:[(a,d)=>`Fast at ${d.amps} A`,(a,d)=>d.phases==3?'Three phases, full speed.':'One phase.'],plan:[(a,d)=>`On plan at ${d.amps} A`,'Charging now to be ready on time.'],measuring:['Measuring your house','A few seconds of meter readings first.'],
+budget_spent:['Paused until you unplug',a=>`${a.used} interruptions this session. Loods saves the relays. Choose Fast to charge anyway.`],starting_soon:['Enough sun, starting soon',a=>`Starts in ${mmss(a.seconds)} if it lasts.`],waiting_sun:['Waiting for sun',a=>`Needs ${kw(a.need)}, there is ${kw(Math.max(0,a.have))} to spare.`],solar:[(a,d)=>`Charging on sun, ${d.amps} A`,(a,d)=>d.phases==3?'On three phases.':'On one phase.'],solar_min:[(a,d)=>`Charging at ${d.amps} A`,'At least the minimum, more when the sun allows.'],bridging:[(a,d)=>`Bridging a cloud at ${d.amps} A`,a=>`Changes in ${mmss(a.seconds)} if the sun stays away.`],switching:[a=>`Switching to ${a.to==1?'one phase':'three phases'}`,'Short pause first, so the relay never switches under load.']},
+would:'If in control: ',L:{command:a=>a.kind=='phases'?`Set ${a.value==1?'one phase':'three phases'}`:a.value?`Set ${a.value} A`:'Paused the charger',command_failed:a=>`Command failed (${a.error})`,armed:'Took control',released:'Released, settings restored',mode:a=>`Mode: ${t.m[a.mode][0]}`},
+plan_wait:p=>`Needs ${p.need_kwh} kWh at ${p.kw} kW. Starts ${hm(p.slots[0][0])}${p.slots.length>1?', in '+p.slots.length+' blocks':''}.`,plan_now:'Charging for your plan now.',plan_done:'The goal is already reached.',plan_car:p=>p.departure?`Next time: ${day(p.departure)} ${hm(p.departure)}. Loods plans as soon as the car is plugged in.`:'Choose at least one day.',plan_cost:c=>` About €${c.toFixed(2)}.`},
+nl:{now:'Nu',sessions:'Sessies',settings:'Instellingen',how:'Hoe laden',depart:'Op tijd klaar',p_on:'Auto klaar op een vaste tijd',log:'Wat Loods deed',checks:'Go 2-controle',conn:'Verbindingen',limits:'Grenzen',carprice:'Auto en prijzen',lang:'Taal',
+sun:'Zon',house:'Huis',car:'Auto',grid:'Net',from:'van het net',to:'naar het net',planned:'gepland',observing:'Kijkt alleen mee',control:'Aan het roer',tapctl:'Tik om te laten sturen',taprel:'Tik om los te laten',
+askctl:'Loods stelt vanaf nu de laadstroom en fasen van je laadpaal in. De huidige instellingen worden onthouden en teruggezet als je loslaat. Laten sturen?',askrel:'Loods stopt met sturen en zet de laadpaal terug zoals hij stond. Loslaten?',yes:'Ja',no:'Annuleren',
+m:{solar:['Alleen zon','Laadt alleen met zonneoverschot'],solar_min:['Zon plus minimum','Altijd minstens 6 A, meer als de zon het toelaat'],fast:['Snel','Zo snel als je hoofdzekering toelaat'],off:['Uit','Laadt niet']},
+kwh:'kWh deze sessie',soc:'% accu',days:['Ma','Di','Wo','Do','Vr','Za','Zo'],
+session:'Deze sessie',nosess:'Er hangt geen auto aan de lader.',ofsun:'% van de zon',cost:'kosten',saved:'bespaard',left:n=>`Nog ${n} schakelingen voordat Loods stopt met pauzeren. De Go 2 mag er 20 per sessie, sommige installaties minder.`,
+fuse:'Hoofdzekering',fuseno:'Je meter geeft geen vermogen per fase, dus Loods kan de zekering niet bewaken. Houd de maximale stroom laag genoeg.',carph:n=>`Op één fase belast deze lader L${n}.`,
+nohist:'Nog geen sessies. De eerste verschijnt zodra je de stekker eruit haalt.',when:'Wanneer',energy:'kWh',sunp:'Zon',money:'Kosten',csv:'Downloaden als CSV',save:'Opslaan',saved2:'Opgeslagen',login:'Inloggen bij Zaptec',user:'E-mail',pass:'Wachtwoord',
+none:'Niet gevonden',via_ha:'Via Home Assistant, inloggen niet nodig',via_cloud:'Rechtstreeks met je Zaptec-account',via_demo:'Gesimuleerd',meter:'Netmeter',charger:'Laadpaal',p1:'Adres HomeWizard P1',table:'Toon als tabel',rest:'was',
+F:{fuse_a:['Hoofdzekering','A per fase'],max_a:['Maximale laadstroom','A'],phases:['Fasen','Auto wisselt tussen 1 en 3'],solar_share:['Start als de zon dit deel dekt','% van het minimum (1,4 kW)'],buffer_w:['Overhouden voor het huis','W overschot blijft ongebruikt'],fuse_margin_a:['Veiligheidsmarge op de zekering','A'],start_delay:['Wachten voor starten','seconden genoeg zon'],stop_delay:['Wachten voor pauzeren','seconden te weinig zon'],update_interval:['Tijd tussen aanpassingen','seconden'],battery_first:['Thuisaccu eerst','Uit: de auto gaat voor'],
+capacity_kwh:['Bruikbare accu van de auto','kWh'],soc:['Sensor accuniveau',''],import:['Prijs van het net','€ per kWh, als Home Assistant er geen heeft'],export:['Terugleververgoeding','€ per kWh'],dynamic:['Uurprijzen uit','']},
+off_:'Niet gebruikt',auto:'Auto',
+E:{login_refused:'Zaptec weigert de inlog. Controleer e-mail en wachtwoord.',no_charger:'Geen laadpaal gevonden op dit account.',charger_not_ready:'De laadpaal is nog niet bereikbaar, dus er valt niets over te nemen.',release_first:'Laat eerst los, wijzig dan de verbindingen.',bad_request:'Dat lukte niet. Controleer wat je hebt ingevuld.',time:'Dat is geen geldige tijd.'},range:f=>`Deze waarde kan niet: ${f}.`,erruser:'Zaptec gaf geen bruikbaar antwoord',meterr:'De netmeter antwoordt niet.',cmderr:'De laadpaal weigerde een opdracht',a_time:'Vertrektijd',a_val:'Hoeveel laden',a_unit:'Eenheid',
+C:{online:['Laadpaal is online','Laadpaal is offline'],go2:['Dit is een Zaptec Go 2',a=>`Dit is een ${a.model}: laden werkt, zelf fasen wisselen niet`],default_mode:['Laadmodus staat op Standaard','In de Zaptec-portal staat gepland laden of adaptief vermogensbeheer aan. Zet de laadmodus op Default, anders wordt fasewissel geweigerd.'],three_phase:['Ingesteld op drie fasen','Staat in Zaptec op één fase. Zet Max phases op 3 om te kunnen wisselen.'],native_ocpp:['Geen native OCPP in de weg','Native OCPP staat aan. Fasewissel werkt dan niet. OCPP via de Zaptec-cloud is geen probleem.'],available_cap:[a=>`Je installatie staat in Zaptec op ${String(a.a).replace('.',',')} A. Loods blijft daaronder.`],auth:['Pas of app nodig om te starten. Loods autoriseert nooit zelf.']},
+W:{not_following:'De laadpaal accepteert opdrachten maar houdt zijn eigen stroom aan. Zet stand-alone uit, of kijk of een ander systeem stuurt.',overridden:'Iets anders past steeds de laadstroom aan, zoals je laadprovider of de Zaptec-app. Loods corrigeert het, maar zet dat schema uit als dat kan.',no_phases:'Je meter geeft geen vermogen per fase, dus de hoofdzekering wordt niet bewaakt.',plan_late:'Er is te weinig tijd om je doel te halen. Loods laadt op vol vermogen.'},
+R:{starting:['Aan het opstarten',''],no_charger:['Nog geen laadpaal','Open Instellingen om je Zaptec te verbinden.'],charger_offline:['Laadpaal offline','Loods verandert niets tot hij terug is.'],no_car:['Geen auto aan de lader','Klaar om rustig te starten: 6 A op één fase.'],needs_auth:['Wacht op je pas','Houd je pas of app bij de laadpaal om te starten.'],meter_lost:['Geen meterdata','Zonder netmeter blijft Loods op het minimum.'],off:['Uit','Kies een andere stand om te laden.'],car_finished:['De auto is klaar','Hij vraagt zelf geen stroom meer.'],
+fuse_pause:['Pauze voor de hoofdzekering',a=>`Het huis heeft de ruimte onder ${a.limit} A nodig. Laden gaat verder als die vrij is.`],fuse_limited:[(a,d)=>`Snel, begrensd op ${n1(d.amps)} A`,a=>`Het huis gebruikt de rest van je ${a.limit} A-zekering.`],fast:[(a,d)=>`Snel op ${n1(d.amps)} A`,(a,d)=>d.phases==3?'Drie fasen, volle snelheid.':'Eén fase.'],plan:[(a,d)=>`Volgens plan op ${n1(d.amps)} A`,'Laadt nu om op tijd klaar te zijn.'],measuring:['Meet eerst je huis','Even een paar seconden meterstanden.'],
+budget_spent:['Pauze tot je loskoppelt',a=>`${a.used} onderbrekingen deze sessie. Loods spaart de relais. Kies Snel om toch te laden.`],starting_soon:['Genoeg zon, start zo',a=>`Start over ${mmss(a.seconds)} als het aanhoudt.`],waiting_sun:['Wacht op zon',a=>`Nodig ${kw(a.need)}, er is ${kw(Math.max(0,a.have))} over.`],solar:[(a,d)=>`Laadt op zon, ${n1(d.amps)} A`,(a,d)=>d.phases==3?'Op drie fasen.':'Op één fase.'],solar_min:[(a,d)=>`Laadt op ${n1(d.amps)} A`,'Minstens het minimum, meer als de zon het toelaat.'],bridging:[(a,d)=>`Overbrugt een wolk op ${n1(d.amps)} A`,a=>`Past aan over ${mmss(a.seconds)} als de zon wegblijft.`],switching:[a=>`Wisselt naar ${a.to==1?'één fase':'drie fasen'}`,'Eerst een korte pauze, zodat het relais nooit onder last schakelt.']},
+would:'Als Loods zou sturen: ',L:{command:a=>a.kind=='phases'?(a.value==1?'Naar één fase':'Naar drie fasen'):a.value?`Stroom op ${n1(a.value)} A`:'Laadpaal gepauzeerd',command_failed:a=>`Opdracht mislukt (${a.error})`,armed:'Neemt het roer over',released:'Losgelaten, instellingen teruggezet',mode:a=>`Stand: ${t.m[a.mode][0]}`},
+plan_wait:p=>`Nodig: ${n1(p.need_kwh)} kWh met ${n1(p.kw)} kW. Start ${hm(p.slots[0][0])}${p.slots.length>1?', in '+p.slots.length+' blokken':''}.`,plan_now:'Laadt nu voor je plan.',plan_done:'Het doel is al bereikt.',plan_car:p=>p.departure?`Volgende keer: ${day(p.departure)} ${hm(p.departure)}. Loods plant zodra de auto aan de lader hangt.`:'Kies minstens één dag.',plan_cost:c=>` Ongeveer €${c.toFixed(2).replace('.',',')}.`}};
+let lang='en',own=false,t,S=null,H=[],tab='now',dirty=0;
+lang=navigator.language.startsWith('nl')?'nl':'en';try{const l=localStorage.getItem('loods-lang');if(T[l]){lang=l;own=true}}catch{}
+const n1=x=>x===''?'':(Math.round(x*10)/10).toLocaleString(lang),kw=w=>(Math.abs(w)>=950?(w/1000).toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1})+' kW':Math.round(w/10)*10+' W');
+const mmss=s=>s>=90?Math.round(s/60)+' min':Math.max(1,Math.round(s))+' s',tz=()=>({timeZone:S?.tz||undefined}),hm=ts=>new Date(ts*1000).toLocaleTimeString('nl',{hour:'2-digit',minute:'2-digit',...tz()}),day=ts=>new Date(ts*1000).toLocaleDateString(lang,{weekday:'long',...tz()}),dm=ts=>new Date(ts*1000).toLocaleDateString(lang,{day:'numeric',month:'short',...tz()});
+const pick=(x,...a)=>typeof x=='function'?x(...a):x,eur=x=>'€'+x.toFixed(2).replace('.',lang=='nl'?',':'.');
+
+/* Data: the real server, or a recording when window.LOODS_DEMO is present */
+const D=window.LOODS_DEMO||{get:p=>fetch('api/'+p).then(r=>r.json()),post:async(p,b)=>{const r=await fetch('api/'+p,{method:'POST',headers:{'Content-Type':'application/json','X-Loods':'1'},body:JSON.stringify(b)});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||r.status)},
+live(cb){let last=0;const es=new EventSource('api/events');es.onmessage=e=>{last=Date.now();cb(JSON.parse(e.data))};setInterval(()=>{if(Date.now()-last>20000)D.get('state').then(cb).catch(()=>{})},5000)}};
+const say=m=>t.E[m]||(t.F[m]?t.range(t.F[m][0]):`${t.erruser} (${m})`);
+const post=async(p,b,msg)=>{try{await D.post(p,b);if(msg)toast(msg);return true}catch(e){toast(say(e.message));return false}};
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4000)};
+
+const warnIcon='<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1 17.5 16.5H.5Z" fill="var(--red)"/><path d="M9 6.5v5M9 13v1.6" stroke="var(--bg)" stroke-width="1.8"/></svg>',okIcon='<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="margin-top:4px"><path d="M2 9.5 7 14.5 16 4" fill="none" stroke="var(--ok)" stroke-width="2.6"/></svg>';
+
+function draw(){ // everything on the first tab
+  const s=S,d=s.target,r=s.reason,R=t.R[r.code]||[r.code,''];
+  $('flag').innerHTML=s.armed?'<path fill="#fff" d="M0 0h18v28H0z"/><path fill="#d7263d" d="M18 0h18v28H18z"/>':[0,1,2,3,4,5].map(i=>`<path fill="${i%2?'#0b4ea2':'#ffd100'}" d="M${i*6} 0h6v28h-6z"/>`).join('');
+  $('ctl').innerHTML=`<span><b>${s.armed?t.control:t.observing}</b><br><span class="soft">${s.armed?t.taprel:t.tapctl}</span></span>`;
+  const quiet=['no_car','no_charger','starting','charger_offline','needs_auth','car_finished'].includes(r.code);
+  $('head').textContent=(!s.armed&&!quiet?t.would:'')+(!s.armed&&!quiet?pick(R[0],r,d).replace(/^./,c=>c.toLowerCase()):pick(R[0],r,d));
+  $('sub').textContent=pick(R[1],r,d);
+  $('warns').innerHTML=s.warnings.map(w=>t.W[w]||(t.C[w]&&pick(t.C[w][1]||'',(s.checks.find(c=>c.code==w)||{}).args||{}))).concat(Object.entries(s.errors||{}).map(([k,v])=>t.E[v]||(k=='meter'?t.meterr:`${k=='command'?t.cmderr:t.erruser} (${v})`))).filter(Boolean).map(w=>`<div class="warn">${warnIcon}<span>${esc(w)}</span></div>`).join('');
+  const g=s.grid?s.grid.w:null;
+  $('flow').innerHTML=[[t.sun,s.solar_w],[t.house,s.home_w],[t.car,s.car_w],[g==null?t.grid:g<0?t.to:t.from,g==null?null:Math.abs(g)]].map(([a,b])=>`<div><b>${b==null?'–':kw(b)}</b><span>${a}</span></div>`).join('');
+  $('modes').innerHTML=Object.entries(t.m).map(([k,[a,b]])=>`<button role="radio" aria-checked="${s.mode==k}" class="${s.mode==k?'on':''}" data-m="${k}"><b>${a}</b><small>${b}</small></button>`).join('');
+  drawPlan();
+  const q=s.session,c=s.charger,left=Math.max(0,c.relay[1]-c.relay[0]);
+  $('sess').innerHTML=`<h2>${t.session}</h2>`+(!q?`<p class="soft">${t.nosess}</p>`:`<div class="flow" style="padding:0 0 14px"><div><b>${n1(Math.max(q.kwh,c.session_kwh||0))}</b><span>kWh${s.soc!=null?', '+Math.round(s.soc)+'%':''}</span></div><div><b>${q.kwh>.05?Math.round(100*q.solar_kwh/q.kwh):0}</b><span>${t.ofsun}</span></div><div><b>${eur(q.cost)}</b><span>${t.cost}</span></div><div><b>${eur(q.saved)}</b><span>${t.saved}</span></div></div><div class="beads" aria-hidden="true">${Array.from({length:c.relay[1]},(_,i)=>`<i class="${i<c.relay[0]?'u':''}"></i>`).join('')}</div><p class="soft">${t.left(left)}</p>`);
+  const am=s.grid?.amps,F=s.control.fuse_a;
+  $('fuse').innerHTML=`<h2>${t.fuse}, ${F} A</h2>`+(am?am.map((a,i)=>{const v=Math.max(0,a);return`<div class="bar"><span>L${i+1}</span><div><i class="${v>F-s.control.fuse_margin_a?'x':''}" style="width:${Math.min(100,v/F*100)}%"></i></div><span class="num">${n1(a)} A</span></div>`}).join('')+(c.l1_on!=null?`<p class="soft">${t.carph(c.l1_on+1)}</p>`:''):`<p class="soft">${t.fuseno}</p>`);
+}
+function drawPlan(force){
+  const p=S.plan;if(dirty&&!force)return;
+  $('p_on').checked=p.enabled;$('p_box').hidden=!p.enabled;
+  $('p_days').innerHTML=t.days.map((d,i)=>`<button data-d="${i}" class="${p.days.includes(i)?'on':''}" aria-pressed="${p.days.includes(i)}">${d}</button>`).join('');
+  if(document.activeElement!=$('p_time'))$('p_time').value=p.time;if(document.activeElement!=$('p_val'))$('p_val').value=p.value;
+  $('p_tgt').innerHTML=`<option value="kwh">${t.kwh}</option>`+(S.soc!=null||S.setup.soc?`<option value="soc">${t.soc}</option>`:'');$('p_tgt').value=p.target;
+  $('p_say').textContent=p.need_kwh==null?(p.departure||!p.days.length?t.plan_car(p):''):!p.slots?.length?t.plan_done:(p.slots[0][0]<=S.now+60?t.plan_now:t.plan_wait(p))+(p.cost?t.plan_cost(p.cost):'');
+}
+
+/* The day: sun as a filled arc, the car's share drawn over it */
+let pts=[],X,Y,W=0;
+function chart(){
+  const el=$('chart'),h=el.clientHeight;W=el.clientWidth;if(!W||!S)return;
+  const off=new Date(S.now*1000),loc=new Date(off.toLocaleString('en-US',tz())),mid=S.now-(loc.getHours()*3600+loc.getMinutes()*60+loc.getSeconds()),a=mid,b=mid+86400;
+  pts=H.filter(p=>p[0]>=a);const top=Math.max(3500,...pts.map(p=>Math.max(p[2]||0,p[3]||0)))*1.08,by=h-24;
+  X=x=>(x-a)/86400*W;Y=y=>by-Math.max(0,y)/top*(by-22);
+  const area=i=>{if(!pts.length)return'';let s='',open=0,prev=0;for(const p of pts){if(open&&p[0]-prev>1500){s+=`L${X(prev)} ${by}Z`;open=0}s+=open?`L${X(p[0]).toFixed(1)} ${Y(p[i]||0).toFixed(1)}`:`M${X(p[0]).toFixed(1)} ${by}L${X(p[0]).toFixed(1)} ${Y(p[i]||0).toFixed(1)}`;open=1;prev=p[0]}return s+`L${X(prev).toFixed(1)} ${by}Z`};
+  const step=top>9000?4000:top>4500?2000:1000,gy=[];for(let v=step;v<top*.96;v+=step)gy.push(v);
+  const n=X(S.now),plan=(S.plan.enabled&&S.plan.slots||[]).filter(s=>s[1]>S.now&&s[0]<b),kwp=(S.plan.kw||0)*1000;
+  el.setAttribute('viewBox',`0 0 ${W} ${h}`);
+  el.setAttribute('aria-label',`${t.sun}, ${t.car}`);
+  el.innerHTML=`<defs><pattern id="ht" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v7" stroke="var(--car)" stroke-width="2.4"/></pattern></defs>
+  ${gy.map(v=>`<path d="M0 ${Y(v)}H${W}" stroke="var(--line)"/><text x="${W-8}" y="${Y(v)-5}" text-anchor="end" font-size="13" fill="var(--soft)">${v/1000} kW</text>`).join('')}
+  <path d="${area(2)}" fill="var(--sun)" fill-opacity=".9"/><path d="${area(3)}" fill="var(--car)" stroke="var(--bg)" stroke-width="1.2"/>
+  ${plan.map(s=>{const x0=X(Math.max(s[0],S.now)),x1=X(Math.min(s[1],b));return`<rect x="${x0}" y="${Y(Math.min(kwp,top*.94))}" width="${Math.max(3,x1-x0)}" height="${by-Y(Math.min(kwp,top*.94))}" fill="url(#ht)"/>`}).join('')}
+  <path d="M0 ${by}H${W}" stroke="var(--ink)" stroke-width="1.5"/>
+  ${[6,12,18].map(q=>`<text x="${X(a+q*3600)}" y="${h-6}" text-anchor="middle" font-size="14" fill="var(--soft)">${String(q).padStart(2,'0')}:00</text>`).join('')}
+  <path d="M${n} 12V${by}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${n}" cy="12" r="4.5" fill="var(--ink)"/><path id="cx" stroke="var(--ink)" stroke-dasharray="3 3"/>`;
+  $('key').innerHTML=`<span><i style="background:var(--sun)"></i>${t.sun}</span><span><i style="background:var(--car)"></i>${t.car}</span>${plan.length?`<span><i style="background:repeating-linear-gradient(45deg,var(--car) 0 2px,transparent 2px 5px)"></i>${t.car}, ${t.planned}</span>`:''}`;
+}
+const over=e=>{if(!pts.length)return;const r=$('chart').getBoundingClientRect(),x=e.clientX-r.left,p=pts.reduce((m,q)=>Math.abs(X(q[0])-x)<Math.abs(X(m[0])-x)?q:m),px=X(p[0]);
+  $('cx').setAttribute('d',`M${px} 12V${r.height-24}`);const tip=$('tip');tip.hidden=false;tip.innerHTML=`<b>${hm(p[0])}</b><br>${t.sun} ${kw(p[2]||0)}<br>${t.car} ${kw(p[3]||0)}<br>${t.house} ${kw(Math.max(0,p[4]||0))}`;tip.style.left=Math.max(6,Math.min(W-tip.offsetWidth-6,px+(px>W/2?-tip.offsetWidth-10:10)))+'px'};
+$('chart').addEventListener('pointermove',over);$('chart').addEventListener('pointerdown',over);$('chart').addEventListener('pointerleave',()=>{$('tip').hidden=true;$('cx')?.removeAttribute('d')});
+const ro=new ResizeObserver(chart);ro.observe($('chart'));
+
+async function drawLog(){const L=await D.get('log').catch(()=>[]);$('log').innerHTML=L.filter(e=>t.L[e.kind]||['waiting_sun','fuse_pause','fuse_limited','needs_auth','car_finished','plan','charger_offline','meter_lost','budget_spent','no_car'].includes(e.args.code)).slice(0,14).map(e=>{const x=e.kind=='reason'?pick((t.R[e.args.code]||[e.args.code])[0],e.args,{amps:'',phases:1}).replace(/,?( held to| begrensd op| at| op)?\s* A$/,''):pick(t.L[e.kind],e.args);return`<li><span class="num soft">${hm(e.ts)}</span><span${e.kind=='reason'?' class="soft"':''}>${esc(x)}</span></li>`}).join('')}
+async function drawHist(){const q=await D.get('sessions').catch(()=>[]);$('tbl').innerHTML=!q.length?`<p class="soft">${t.nohist}</p>`:`<table><thead><tr><th>${t.when}</th><th>${t.energy}</th><th>${t.sunp}</th><th>${t.money}</th></tr></thead><tbody>${q.map(s=>{const p=s.kwh?s.solar_kwh/s.kwh*100:0;return`<tr><td>${dm(s.start)}, ${hm(s.start)}<div class="split" style="max-width:130px"><i style="width:${p}%"></i></div></td><td>${n1(s.kwh)}</td><td>${Math.round(p)}%</td><td>${eur(s.cost)}</td></tr>`}).join('')}</tbody></table>${window.LOODS_DEMO?'':`<p class="say2"><a class="btn line" style="display:inline-block;text-decoration:none" href="api/sessions.csv" download>${t.csv}</a></p>`}`}
+
+function field(k,v,type='number'){const f=t.F[k];return`<label class="f"><span>${f[0]}</span><small>${f[1]}</small>${type=='bool'?`<span class="sw"><input type="checkbox" data-k="${k}" ${v?'checked':''}></span>`:type=='number'?`<input type="number" step="any" inputmode="decimal" data-k="${k}" value="${v}">`:`<select data-k="${k}">${type.map(([a,b])=>`<option value="${esc(a)}" ${String(a)==String(v??'')?'selected':''}>${esc(b)}</option>`).join('')}</select>`}</label>`}
+async function drawSet(){
+  const s=S,c=s.control,u=s.setup,o=await D.get('options').catch(()=>({dynamic:[],soc:[]}));
+  $('checks').innerHTML=(s.checks.length?s.checks:[]).map(k=>{const x=t.C[k.code];return`<li>${k.ok&&!k.warn?okIcon:k.ok?'<span></span>':warnIcon}<span>${esc(pick(k.ok?x[0]:x[1],k.args||{}))}</span></li>`}).join('')||`<li><span></span><span>${t.R.no_charger[0]}</span></li>`;
+  const gm=u.grid?(u.grid.host?'HomeWizard '+u.grid.host:u.grid.net||u.grid.imp):t.none;
+  $('conn').innerHTML=`<div class="f wide"><span>${t.charger}</span><small>${u.driver?t['via_'+u.driver]:t.none}</small></div><div class="f wide"><span>${t.meter}</span><small style="overflow-wrap:anywhere">${esc(u.driver=='demo'?t.via_demo:gm)}</small></div>`+(u.driver=='ha'||u.driver=='demo'?'':`<form id="zl" class="f wide"><span>${t.login}</span><input id="z_user" type="email" autocomplete="username" placeholder="${t.user}"><input id="z_pass" type="password" autocomplete="current-password" placeholder="${t.pass}"><button class="btn">${t.login}</button></form>`)+(u.ha||u.driver=='demo'?'':`<form id="p1f" class="f wide"><span>${t.p1}</span><input id="p1h" placeholder="192.168.0.20" value="${esc(u.grid?.host||'')}"><button class="btn line">${t.save}</button></form>`);
+  $('limits').innerHTML=['fuse_a','max_a'].map(k=>field(k,c[k])).join('')+field('phases',c.phases,[['auto',t.auto],['1','1'],['3','3']])+['solar_share','buffer_w','fuse_margin_a','start_delay','stop_delay','update_interval'].map(k=>field(k,c[k])).join('')+(s.battery_w!=null?field('battery_first',c.battery_first,'bool'):'');
+  $('carprice').innerHTML=field('capacity_kwh',u.vehicle.capacity_kwh)+(o.soc.length?field('soc',u.soc,[['',t.off_],...o.soc.map(x=>[x.id,x.name])]):'')+field('import',u.price.import)+field('export',u.price.export)+(o.dynamic.length?field('dynamic',u.price.dynamic,[['',t.off_],...o.dynamic.map(x=>[x,x])]):'');
+  $('ver').textContent='Loods '+s.version+(s.charger.firmware?', Go 2 '+s.charger.firmware:'');$('lang').value=lang;
+}
+
+function text(){t=T[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);document.querySelectorAll('[data-a]').forEach(e=>e.setAttribute('aria-label',t[e.dataset.a]));$('nav').innerHTML=[['now',t.now],['hist',t.sessions],['set',t.settings]].map(([k,n])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${n}</button>`).join('')}
+function show(k){tab=k;for(const i of['now','hist','set'])$(i).hidden=i!=k;text();if(k=='hist')drawHist();if(k=='set')drawSet();if(k=='now')chart();scrollTo(0,0)}
+$('nav').onclick=e=>{const k=e.target.dataset.tab;if(k)show(k)};
+$('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(b){S.mode=b.dataset.m;draw();post('mode',{mode:b.dataset.m})}};
+let asking=0;$('ctl').onclick=()=>{if(asking)return;asking=1;const on=!S.armed,el=document.createElement('div');el.className='warn';el.style.cssText='display:block;margin:0 0 20px';el.innerHTML=`<p>${on?t.askctl:t.askrel}</p><div class="row" style="margin-top:12px"><button class="btn" id="cy">${t.yes}</button><button class="btn line" id="cn">${t.no}</button></div>`;$('say').before(el);const end=()=>{el.remove();asking=0};el.querySelector('#cn').onclick=end;el.querySelector('#cy').onclick=async()=>{end();await post('arm',{armed:on})};show('now');el.querySelector('#cy').focus()};
+const plan=async b=>{dirty=1;Object.assign(S.plan,b);drawPlan(1);chart();await post('plan',b);setTimeout(()=>{dirty=0;drawPlan()},1500)};
+$('p_on').onchange=e=>plan({enabled:e.target.checked});$('p_time').onchange=e=>e.target.value&&plan({time:e.target.value});$('p_val').onchange=e=>+e.target.value>0&&plan({value:+e.target.value});$('p_tgt').onchange=e=>plan({target:e.target.value,value:e.target.value=='soc'?80:20});
+$('p_days').onclick=e=>{const d=e.target.dataset.d;if(d!=null){const s=new Set(S.plan.days);s.has(+d)?s.delete(+d):s.add(+d);plan({days:[...s].sort()})}};
+$('set').addEventListener('change',async e=>{const k=e.target.dataset.k;if(!k)return;const v=e.target.type=='checkbox'?e.target.checked:e.target.type=='number'?+e.target.value:e.target.value;await post(['capacity_kwh','soc','import','export','dynamic'].includes(k)?'setup':'control',{[k]:v},t.saved2)});
+$('set').addEventListener('submit',async e=>{e.preventDefault();const ok=e.target.id=='zl'?await post('setup',{charger:{type:'cloud',user:$('z_user').value,password:$('z_pass').value}},t.saved2):await post('setup',{grid:{host:$('p1h').value.trim()}},t.saved2);if(ok)setTimeout(drawSet,800)});
+$('lang').onchange=e=>{lang=e.target.value;own=true;try{localStorage.setItem('loods-lang',lang)}catch{}if(!window.LOODS_DEMO)post('setup',{lang});text();draw();chart();drawSet();drawLog()};
+let lastH=0,lastR='',lastM='';
+async function got(s){if(dirty&&S)s.plan={...s.plan,...['enabled','time','days','target','value'].reduce((o,k)=>(o[k]=S.plan[k],o),{})};S=s;if(!own&&!window.LOODS_DEMO&&T[s.lang]&&s.lang!=lang){lang=s.lang;text()}draw();const m=s.mode+s.plan.enabled;if(s.now-lastH>55||s.now<lastH||m!=lastM){lastH=s.now;lastM=m;H=await D.get('history?hours=26').catch(()=>H)}chart();const k=s.reason.code+s.target.amps+s.mode+s.armed;if(k!=lastR){lastR=k;drawLog()}}
+text();D.live(s=>got(s).catch(console.error));
+}
+</script>
+</body>
+</html>

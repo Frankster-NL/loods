@@ -1,0 +1,4 @@
+configuration:
+  log_level:
+    name: Log level
+    description: How much Loods writes to its log. Everything else is set in Loods itself.

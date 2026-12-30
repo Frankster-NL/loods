@@ -1,0 +1,16 @@
+# Zonder Home Assistant OS. Laat HA_* weg als je alleen een Zaptec-login en HomeWizard P1-meter gebruikt.
+# Without Home Assistant OS. Leave out HA_* to use only a Zaptec login and a HomeWizard P1 meter.
+services:
+  loods:
+    build: ./loods
+    restart: unless-stopped
+    ports: ["8099:8099"]
+    volumes: ["./data:/data"]
+    environment:
+      TZ: Europe/Amsterdam
+      HA_URL: http://homeassistant.local:8123
+      HA_TOKEN: ""          # langlevend toegangstoken / long-lived access token
+      LOODS_PASSWORD: ""    # stel dit in, anders kan iedereen op je netwerk erbij (gebruiker: loods) / set this, or anyone on your network can open it (user: loods)
+      # MQTT_HOST: homeassistant.local
+      # MQTT_USER: ""
+      # MQTT_PASSWORD: ""
